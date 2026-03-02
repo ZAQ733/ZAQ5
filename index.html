@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Roulette Game</title>
+<style>
+body{
+    background:#1e6b34;
+    font-family:Arial;
+    color:white;
+    text-align:center;
+}
+
+#wheelBox{
+    position:relative;
+    width:420px;
+    height:420px;
+    margin:auto;
+    display:none;
+}
+
+#wheel{
+    width:420px;
+    height:420px;
+    border-radius:50%;
+    border:10px solid #222;
+    transition:transform 5s cubic-bezier(.17,.67,.22,1);
+}
+
+#pointer{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%, 210px) rotate(180deg) translateX(-8px); /* -5px -> -8px, 3px нэмэгдсэн зүүн тийш */
+    font-size:40px;
+    color:yellow;
+    z-index:10;
+}
+
+table{
+    margin:auto;
+    border-collapse:collapse;
+    display:none;
+}
+
+td{
+    width:60px;
+    height:60px;
+    border:2px solid black;
+    cursor:pointer;
+    font-weight:bold;
+    position:relative;
+}
+
+.betLabel{
+    position:absolute;
+    bottom:2px;
+    right:3px;
+    font-size:12px;
+    color:yellow;
+}
+
+.red{background:#c0392b;}
+.black{background:#111;}
+.green{background:#1e8449;}
+
+#betButtons{
+    margin:40px 0 20px 0;
+    display:none;
+}
+
+.betDisplay{
+    margin:5px;
+    font-weight:bold;
+}
+
+#balanceSection{
+    margin:20px 0;
+}
+
+#exitBtn{
+    position:absolute;
+    top:10px;
+    right:10px;
+    padding:5px 10px;
+    font-weight:bold;
+    background:#c0392b;
+    color:white;
+    border:none;
+    cursor:pointer;
+    display:none;
+}
+</style>
+</head>
+<body>
+
+<h1>Roulette</h1>
+
+<div id="balanceSection">
+    Enter Balance: <input id="balanceInput" type="number" min="1">
+    <button onclick="startGame()">Enter</button>
+</div>
+
+<div id="wheelBox">
+    <canvas id="wheel"></canvas>
+    <div id="pointer">▼</div>
+</div>
+
+<div id="betButtons">
+    <button onclick="placeBet('red')">Bet Red</button>
+    <span id="redBetDisplay" class="betDisplay">0</span>
+    <button onclick="placeBet('black')">Bet Black</button>
+    <span id="blackBetDisplay" class="betDisplay">0</span>
+    <br>
+    Bet Amount: <input id="betAmount" type="number" value="10" min="1">
+    <br>
+    Your Balance: <span id="yourBalance">0</span>
+</div>
+
+<br>
+<button onclick="spin()" id="spinBtn" style="display:none;">SPIN</button>
+
+<h2 id="result"></h2>
+<br>
+<table id="table"></table>
+
+<button id="exitBtn" onclick="resetGame()">EXIT</button>
+
+<script>
+let balance=0;
+
+function startGame(){
+    const input=parseInt(document.getElementById('balanceInput').value);
+    if(input && input>0){
+        balance=input;
+        document.getElementById('yourBalance').innerText=balance;
+        document.getElementById('balanceSection').style.display='none';
+        document.getElementById('wheelBox').style.display='block';
+        document.getElementById('betButtons').style.display='block';
+        document.getElementById('spinBtn').style.display='inline-block';
+        document.getElementById('table').style.display='table';
+        document.getElementById('exitBtn').style.display='block';
+    } else {
+        alert("Balance-ээ зөв оруулна уу!");
+    }
+}
+
+/* Roulette wheel setup */
+const redNumbers=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+function getColor(n){if(n==0)return "green"; if(redNumbers.includes(n))return "red"; return "black";}
+const wheelNumbers=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const slice=360/37;
+const canvas=document.getElementById("wheel");
+const ctx=canvas.getContext("2d");
+canvas.width=420;
+canvas.height=420;
+const radius=210;
+
+function drawWheel(){
+    for(let i=0;i<wheelNumbers.length;i++){
+        let number=wheelNumbers[i];
+        let start=(slice*i)*Math.PI/180;
+        let end=(slice*(i+1))*Math.PI/180;
+        ctx.beginPath();
+        ctx.moveTo(radius,radius);
+        ctx.arc(radius,radius,radius,start,end);
+        ctx.fillStyle=getColor(number);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(radius,radius);
+        ctx.rotate(start+(slice/2)*Math.PI/180);
+        ctx.fillStyle="white";
+        ctx.font="14px Arial";
+        ctx.fillText(number,150,5);
+        ctx.restore();
+    }
+}
+drawWheel();
+
+/* Bets */
+let bets={red:0, black:0};
+let numberBets={};
+const maxBets=5;
+
+function totalBets(){
+    let total=0;
+    total += bets.red>0 ? 1 : 0;
+    total += bets.black>0 ? 1 : 0;
+    total += Object.keys(numberBets).length;
+    return total;
+}
+
+function placeBet(key){
+    const amount=parseInt(document.getElementById('betAmount').value);
+    if(amount>balance){
+        alert("Bet Amount-аа тавихад таны balance хүрэлцэхгүй!");
+        return;
+    }
+    let isNewBet=false;
+    if(key==='red'||key==='black'){ if(bets[key]==0) isNewBet=true; }
+    else { if(!numberBets[key]) isNewBet=true; }
+
+    if(totalBets()>=maxBets && isNewBet){
+        alert("Max 5 bets!");
+        return;
+    }
+
+    if(key==='red'||key==='black'){
+        bets[key]+=amount;
+        document.getElementById(key+'BetDisplay').innerText=bets[key];
+    } else {
+        if(!numberBets[key]) numberBets[key]=0;
+        numberBets[key]+=amount;
+        let td=document.querySelector(`td[data-num='${key}']`);
+        if(td){
+            let label=td.querySelector('.betLabel');
+            if(!label){
+                label=document.createElement('div');
+                label.className='betLabel';
+                td.appendChild(label);
+            }
+            label.innerText=numberBets[key];
+        }
+    }
+    balance-=amount;
+    document.getElementById('yourBalance').innerText=balance;
+}
+
+/* Table setup */
+const table=document.getElementById("table");
+let row=[];
+for(let i=0;i<=36;i++){
+    let td=document.createElement("td");
+    td.innerText=i;
+    td.className=getColor(i);
+    td.dataset.num=i;
+    td.onclick=()=>placeBet(i);
+    row.push(td);
+    if(row.length==6){
+        let tr=document.createElement("tr");
+        row.forEach(c=>tr.appendChild(c));
+        table.appendChild(tr);
+        row=[];
+    }
+}
+
+/* Spin */
+let rotation=0;
+function spin(){
+    if(totalBets()==0){
+        alert("Bet тавина уу!");
+        return;
+    }
+    let random=Math.floor(Math.random()*360);
+    rotation += 360*6 + random;
+    canvas.style.transform=`rotate(${rotation}deg)`;
+    setTimeout(calcResult,5000);
+}
+
+/* Result */
+function calcResult(){
+    let normalized=rotation%360;
+    let pointerAngle=(360-normalized+90)%360;
+    let index=Math.floor(pointerAngle/slice);
+    let result=wheelNumbers[index];
+    finish(result);
+}
+
+/* Finish calculation */
+function finish(num){
+    let win=0;
+    if(getColor(num)=='red') win+=bets.red*2;
+    if(getColor(num)=='black') win+=bets.black*2;
+    if(num==0 && numberBets[0]) win+=numberBets[0]*50;
+    for(let n in numberBets){
+        let val=parseInt(n);
+        if(val>0 && val<=35 && val==num) win+=numberBets[n]*35;
+    }
+    balance+=win;
+    document.getElementById("yourBalance").innerText=balance;
+    document.getElementById("result").innerText="Result: "+num+"   Win: "+win;
+
+    bets.red=0; bets.black=0; numberBets={};
+    document.getElementById('redBetDisplay').innerText='0';
+    document.getElementById('blackBetDisplay').innerText='0';
+    document.querySelectorAll('.betLabel').forEach(e=>e.remove());
+}
+
+/* Exit / Reset */
+function resetGame(){
+    balance=0;
+    document.getElementById('yourBalance').innerText=balance;
+    document.getElementById('balanceInput').value='';
+    document.getElementById('balanceSection').style.display='block';
+    document.getElementById('wheelBox').style.display='none';
+    document.getElementById('betButtons').style.display='none';
+    document.getElementById('spinBtn').style.display='none';
+    document.getElementById('table').style.display='none';
+    document.getElementById('result').innerText='';
+    document.getElementById('exitBtn').style.display='none';
+}
+</script>
+</body>
+</html>
